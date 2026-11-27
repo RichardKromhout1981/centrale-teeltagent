@@ -5,12 +5,12 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import FastAPI, HTTPException
 
-app = FastAPI(title='Centrale teeltagent', version='1.0')
+app = FastAPI(title='Centrale teeltagent', version='1.1')
 SOURCES = {
-    1: ('Weer', 'https://weertomaat.weertomaat.workers.dev', ['/', '/data', '/api/data']),
+    1: ('Weer', 'https://weertomaat.weertomaat.workers.dev', ['/api/weer/nu', '/api/weer/dag', '/api/weer/historie', '/api/weer/waarschuwingen']),
     2: ('Kassensoren', 'https://miscellaneous-apnic-plugin-rugs.trycloudflare.com', ['/', '/data', '/api/data']),
-    3: ('Watergift', 'https://conscious-loops-methods-passes.trycloudflare.com', ['/', '/data', '/api/data']),
-    4: ('Energie', 'https://sized-pension-pointed-scheme.trycloudflare.com', ['/', '/data', '/api/data']),
+    3: ('Watergift', 'https://conscious-loops-methods-passes.trycloudflare.com', ['/api/actueel', '/api/water?afdeling=1&dagen=1', '/api/klimaat?afdeling=1&dagen=1', '/api/weer?dagen=1', '/api/beurt?afdeling=1&dagen=1', '/api/dagoverzicht?dagen=14', '/api/weerdienst_uur', '/api/weerdienst_dag']),
+    4: ('Energie', 'https://sized-pension-pointed-scheme.trycloudflare.com', ['/api/energie', '/api/historie?uren=24', '/api/scenario', '/api/adviezen', '/api/voorspelling']),
     5: ('Plaagdetectie', 'https://groep5-plaagdetectie.onrender.com', ['/vangsten', '/risico', '/alarmen', '/bestrijding']),
     6: ('Watervoorraad', 'https://hilly.pythonanywhere.com', ['/status', '/silo', '/waarschuwing', '/meldingen', '/info']),
 }
@@ -41,17 +41,6 @@ async def get_json(client, base, path):
 
 async def fetch_group(client, group):
     name, base, paths = config(group)
-    if group <= 4 and not os.getenv(f'GROUP_{group}_PATHS'):
-        # Discover documented GET endpoints without path or required query parameters.
-        spec = await get_json(client, base, '/openapi.json')
-        if spec['ok'] and isinstance(spec['data'], dict):
-            discovered = []
-            for path, methods in spec['data'].get('paths', {}).items():
-                if not isinstance(methods, dict): continue
-                operation = methods.get('get')
-                if isinstance(operation, dict) and '{' not in path and path != '/' and not any(p.get('required') for p in methods.get('parameters', []) + operation.get('parameters', [])):
-                    discovered.append(path)
-            if discovered: paths = discovered[:12]
     results = await asyncio.gather(*(get_json(client, base, p.strip()) for p in paths))
     successes = sum(r['ok'] for r in results)
     return {'groep':group,'naam':name,'bron':base,'status':'ok' if successes == len(results) else 'gedeeltelijk' if successes else 'geen_json_data','resultaten':results}
